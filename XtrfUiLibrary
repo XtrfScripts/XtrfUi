@@ -1,0 +1,206 @@
+-- Xtrf UI Library (Solid Modern UI)
+local XtrfUI = {}
+XtrfUI.__index = XtrfUI
+
+-- Roblox services
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Theme
+local Theme = {
+    Background = Color3.fromRGB(30, 30, 35),
+    Primary = Color3.fromRGB(50, 50, 60),
+    Accent = Color3.fromRGB(0, 170, 255),
+    Text = Color3.fromRGB(255, 255, 255),
+    Hover = Color3.fromRGB(70, 70, 80)
+}
+
+-- Utility Tween
+local function Tween(instance, properties, time)
+    TweenService:Create(instance, TweenInfo.new(time or 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties):Play()
+end
+
+-- Create Window
+function XtrfUI:CreateWindow(title)
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "XtrfUI"
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = PlayerGui
+
+    -- Main frame
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 500, 0, 350)
+    frame.Position = UDim2.new(0.5, -250, 0.5, -175)
+    frame.BackgroundColor3 = Theme.Background
+    frame.BorderSizePixel = 0
+    frame.Parent = screenGui
+
+    -- Shadow effect
+    local uiStroke = Instance.new("UIStroke")
+    uiStroke.Color = Color3.fromRGB(0,0,0)
+    uiStroke.Thickness = 2
+    uiStroke.Parent = frame
+
+    -- Title bar
+    local titleBar = Instance.new("Frame")
+    titleBar.Size = UDim2.new(1, 0, 0, 50)
+    titleBar.BackgroundColor3 = Theme.Primary
+    titleBar.Parent = frame
+
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Size = UDim2.new(1, 0, 1, 0)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Text = title
+    titleLabel.TextColor3 = Theme.Text
+    titleLabel.Font = Enum.Font.GothamBold
+    titleLabel.TextSize = 22
+    titleLabel.Parent = titleBar
+
+    -- Draggable
+    local dragging = false
+    local dragInput, dragStart, startPos
+    titleBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    titleBar.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            dragInput = input
+        end
+    end)
+    game:GetService("UserInputService").InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+
+    -- Container
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, -20, 1, -60)
+    container.Position = UDim2.new(0, 10, 0, 50)
+    container.BackgroundColor3 = Theme.Background
+    container.BorderSizePixel = 0
+    container.Parent = frame
+
+    return setmetatable({ScreenGui = screenGui, Frame = frame, Container = container, Theme = Theme}, XtrfUI)
+end
+
+-- Add Button
+function XtrfUI:AddButton(name, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 40)
+    button.BackgroundColor3 = self.Theme.Primary
+    button.Text = name
+    button.TextColor3 = self.Theme.Text
+    button.Font = Enum.Font.Gotham
+    button.TextSize = 18
+    button.Parent = self.Container
+
+    -- Hover effect
+    button.MouseEnter:Connect(function() Tween(button, {BackgroundColor3 = self.Theme.Hover}) end)
+    button.MouseLeave:Connect(function() Tween(button, {BackgroundColor3 = self.Theme.Primary}) end)
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+-- Add Label
+function XtrfUI:AddLabel(text)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 30)
+    label.BackgroundColor3 = self.Theme.Primary
+    label.Text = text
+    label.TextColor3 = self.Theme.Text
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 16
+    label.Parent = self.Container
+    return label
+end
+
+-- Add Toggle
+function XtrfUI:AddToggle(name, callback)
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(1, 0, 0, 30)
+    toggle.BackgroundColor3 = self.Theme.Primary
+    toggle.Text = name.." [OFF]"
+    toggle.TextColor3 = self.Theme.Text
+    toggle.Font = Enum.Font.Gotham
+    toggle.TextSize = 16
+    toggle.Parent = self.Container
+
+    local state = false
+    toggle.MouseButton1Click:Connect(function()
+        state = not state
+        toggle.Text = name.." ["..(state and "ON" or "OFF").."]"
+        callback(state)
+    end)
+    return toggle
+end
+
+-- Add Input
+function XtrfUI:AddInput(name, placeholder, callback)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(1, 0, 0, 30)
+    box.BackgroundColor3 = self.Theme.Primary
+    box.TextColor3 = self.Theme.Text
+    box.PlaceholderText = placeholder or ""
+    box.Text = ""
+    box.Font = Enum.Font.Gotham
+    box.TextSize = 16
+    box.ClearTextOnFocus = false
+    box.Parent = self.Container
+
+    box.FocusLost:Connect(function()
+        callback(box.Text)
+    end)
+    return box
+end
+
+-- Notification
+function XtrfUI:Notify(title, content, duration)
+    duration = duration or 3
+    local notif = Instance.new("Frame")
+    notif.Size = UDim2.new(0, 300, 0, 80)
+    notif.Position = UDim2.new(1, -310, 0, 10)
+    notif.BackgroundColor3 = self.Theme.Primary
+    notif.Parent = self.ScreenGui
+
+    local tLabel = Instance.new("TextLabel")
+    tLabel.Size = UDim2.new(1, 0, 0, 30)
+    tLabel.BackgroundTransparency = 1
+    tLabel.Text = title
+    tLabel.TextColor3 = self.Theme.Text
+    tLabel.Font = Enum.Font.GothamBold
+    tLabel.TextSize = 16
+    tLabel.Parent = notif
+
+    local cLabel = Instance.new("TextLabel")
+    cLabel.Size = UDim2.new(1, 0, 0, 50)
+    cLabel.Position = UDim2.new(0, 0, 0, 30)
+    cLabel.BackgroundTransparency = 1
+    cLabel.Text = content
+    cLabel.TextColor3 = self.Theme.Text
+    cLabel.Font = Enum.Font.Gotham
+    cLabel.TextSize = 14
+    cLabel.TextWrapped = true
+    cLabel.Parent = notif
+
+    Tween(notif, {Position = UDim2.new(1, -310, 0, 10)}, 0.3)
+    task.delay(duration, function()
+        Tween(notif, {Position = UDim2.new(1, 310, 0, 10)}, 0.3)
+        task.wait(0.3)
+        notif:Destroy()
+    end)
+end
+
+return XtrfUI
